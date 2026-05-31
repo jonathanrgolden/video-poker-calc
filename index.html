@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>9/6 Jacks or Better Strategy Calculator</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #1a1a2e;
+  color: #e0e0e0;
+  padding: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+h1 {
+  text-align: center;
+  color: #ffd700;
+  margin-bottom: 10px;
+  font-size: 1.5em;
+}
+.subtitle {
+  text-align: center;
+  color: #aaa;
+  margin-bottom: 20px;
+  font-size: 0.9em;
+}
+.card-table {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+.suit-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.suit-label {
+  text-align: center;
+  font-weight: bold;
+  font-size: 1.2em;
+}
+.card-btn {
+  width: 50px;
+  height: 70px;
+  border: 2px solid #444;
+  border-radius: 6px;
+  background: #2a2a4a;
+  color: #fff;
+  font-size: 0.85em;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+.card-btn:hover { border-color: #888; background: #3a3a5a; }
+.card-btn.selected {
+  background: #ffd700;
+  color: #1a1a2e;
+  border-color: #ffd700;
+  font-weight: bold;
+}
+.card-btn.red { color: #ff6b6b; }
+.card-btn.red.selected { color: #8b0000; }
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+button.action {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 6px;
+  font-size: 1em;
+  cursor: pointer;
+  font-weight: bold;
+}
+button.primary { background: #ffd700; color: #1a1a2e; }
+button.secondary { background: #444; color: #fff; }
+button.action:hover { opacity: 0.85; }
+.results {
+  background: #16213e;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.optimal {
+  background: #1a472a;
+  border: 2px solid #2ecc71;
+  border-radius: 6px;
+  padding: 15px;
+  margin-bottom: 15px;
+}
+.optimal h2 { color: #2ecc71; margin-bottom: 8px; }
+.ev-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+.ev-table th, .ev-table td {
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid #333;
+}
+.ev-table th { color: #ffd700; }
+.ev-table tr.best td { color: #2ecc71; font-weight: bold; }
+.ev-table tr.best { background: rgba(46, 204, 113, 0.1); }
+.hand-display {
+  text-align: center;
+  font-size: 1.1em;
+  margin-bottom: 15px;
+  color: #aaa;
+}
+.held-cards {
+  text-align: center;
+  font-size: 1.2em;
+  margin-bottom: 15px;
+  min-height: 30px;
+}
+.strategy-ref {
+  background: #16213e;
+  border-radius: 8px;
+  padding: 20px;
+  margin-top: 20px;
+}
+.strategy-ref h2 { color: #ffd700; margin-bottom: 10px; }
+.strategy-ref h3 { color: #aaa; margin: 15px 0 8px; font-size: 1em; }
+.strategy-ref ul {
+  margin-left: 20px;
+  line-height: 1.6;
+}
+.strategy-ref li { margin-bottom: 4px; }
+.highlight { color: #2ecc71; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>9/6 Jacks or Better Strategy Calculator</h1>
+<p class="subtitle">Paytable: 250× Royal | 25× Str. Flush | 5× 4K | 2.25× FH | 1.5× Flush | 1× Str. | 0.75× 3K | 0.5× 2P | 0.25× J+</p>
+
+<div class="card-table" id="cardTable"></div>
+
+<div class="controls">
+  <button class="action secondary" onclick="clearAll()">Clear All</button>
+  <button class="action secondary" onclick="dealRandom()">Deal Random Hand</button>
+</div>
+
+<div class="held-cards" id="heldDisplay"></div>
+
+<div class="results" id="results" style="display:none;">
+  <div class="optimal" id="optimalPlay"></div>
+  <table class="ev-table">
+    <thead>
+      <tr><th>Hold Pattern</th><th>Expected Value (per coin)</th><th>EV (per $0.25 hand)</th></tr>
+    </thead>
+    <tbody id="evBody"></tbody>
+  </table>
+</div>
+
+<div class="strategy-ref">
+  <h2>Quick Strategy Reference (9/6 JOB)</h2>
+  
+  <h3>Premium Hands</h3>
+  <ul>
+    <li><span class="highlight">Royal Flush / Straight Flush / Four of a Kind / Full House / Flush / Straight / Three of a Kind / Two Pair</span> → <strong>Hold all</strong></li>
+    <li><span class="highlight">4 to a Royal Flush</span> → <strong>Hold all 4</strong> (EV ≈ 40.3)</li>
+  </ul>
+
+  <h3>Four to a Straight Flush</h3>
+  <ul>
+    <li><span class="highlight">4 to a Straight Flush (open, no high cards)</span> → <strong>Hold all 4</strong> (EV ≈ 11.2)</li>
+    <li><span class="highlight">4 to a Straight Flush with 1 high card (J+)</span> → <strong>Hold all 4</strong></li>
+    <li><span class="highlight">4 to an Inside Straight Flush with 3 high cards</span> → <strong>Hold all 4</strong></li>
+  </ul>
+
+  <h3>Three of a Kind / High Pair</h3>
+  <ul>
+    <li><span class="highlight">Three of a Kind</span> → <strong>Hold the trips, discard 2</strong></li>
+    <li><span class="highlight">Two Pair</span> → <strong>Hold both pairs, discard 1</strong></li>
+    <li><span class="highlight">High Pair (J, Q, K, A)</span> → <strong>Hold the pair</strong></li>
+    <li><span class="highlight">Low Pair (2–10)</span> → <strong>Hold the pair</strong> (EV ≈ 0.82)</li>
+  </ul>
+
+  <h3>Four to a Flush</h3>
+  <ul>
+    <li><span class="highlight">4 to a Flush (0 high cards)</span> → <strong>Hold all 4</strong> (EV ≈ 1.14)</li>
+    <li><span class="highlight">4 to a Flush (1 high card)</span> → <strong>Hold all 4</strong> (EV ≈ 1.21)</li>
+    <li><span class="highlight">4 to a Flush (2 high cards)</span> → <strong>Hold all 4</strong></li>
+  </ul>
+
+  <h3>Four to a Straight</h3>
+  <ul>
+    <li><span class="highlight">4 to an Open-Ended Straight (OESD) with 4 high cards</span> → <strong>Hold all 4</strong> (EV ≈ 1.02)</li>
+    <li><span class="highlight">4 to an OESD with 3 high cards</span> → <strong>Hold all 4</strong></li>
+    <li><span class="highlight">4 to an OESD with 2 high cards</span> → <strong>Hold 4</strong> if no other play (EV ≈ 0.87)</li>
+    <li><span class="highlight">4 to an Inside Straight (Bingo) with 4 high cards</span> → <strong>Hold all 4</strong> (EV ≈ 0.99)</li>
+    <li><span class="highlight">4 to an Inside Straight with 3 high cards</span> → <strong>Hold all 4</strong> if all are J+</li>
+  </ul>
+
+  <h3>Two High Cards (J+)</h3>
+  <ul>
+    <li><span class="highlight">Two suited high cards (J+)</span> → <strong>Hold both</strong> (EV ≈ 0.63)</li>
+    <li><span class="highlight">Two unsuited high cards (J+)</span> → <strong>Hold both</strong> (EV ≈ 0.62)</li>
+    <li><span class="highlight">Suited J+10 or Q+9</span> → <strong>Hold both</strong></li>
+  </ul>
+
+  <h3>One High Card</h3>
+  <ul>
+    <li><span class="highlight">One high card (J+)</span> → <strong>Hold just that card</strong> (EV ≈ 0.47)</li>
+    <li>Discard the other 4 — drawing 4 to a single high card is better than drawing 5</li>
+  </ul>
+
+  <h3>No Payable Hand</h3>
+  <ul>
+    <li><span class="highlight">Three suited cards (no flush possible)</span> → <strong>Discard all 5</strong></li>
+    <li><span class="highlight">Three to a straight (no straight flush possible)</span> → <strong>Discard all 5</strong></li>
+    <li><span class="highlight">Everything else</span> → <strong>Discard all 5</strong> (draw 5)</li>
+  </ul>
+
+  <h3>Key Principle</h3>
+  <ul>
+    <li>Always prioritize: <strong>RF > SF > 4K > FH > Flush > Str > 3K > 2P > High Pair > Low Pair > 4-to-Flush > 4-to-Str > 2 High Cards > 1 High Card > Nothing</strong></li>
+    <li>Break ties by choosing the option with <strong>higher EV</strong> (this calculator does that)</li>
+    <li>The "discard all 5" option is almost never optimal in 9/6 JOB unless you truly have garbage</li>
+  </ul>
+</div>
+
+<script>
+const SUITS = [
+  { name: '♠', color: '#aaa', label: 'Spades' },
+  { name: '♥', color: '#ff6b6b', label: 'Hearts' },
+  { name: '♦', color: '#ff6b6b', label: 'Diamonds' },
+  { name: '♣', color: '#aaa', label: 'Clubs' }
+];
+const RANKS = ['A','K','Q','J','10','9','8','7','6','5','4','3','2'];
+const RANK_VALUE = { 'A':14,'K':13,'Q':12,'J':11,'10':10,'9':9,'8':8,'7':7,'6':6,'5':5,'4':4,'3':3,'2':2 };
+
+let selectedCards = new Set();
+
+function buildTable() {
+  const table = document.getElementById('cardTable');
+  table.innerHTML = '';
+  SUITS.forEach(suit => {
+    const group = document.createElement('div');
+    group.className = 'suit-group';
+    const label = document.createElement('div');
+    label.className = 'suit-label';
+    label.style.color = suit.color;
+    label.textContent = suit.name;
+    group.appendChild(label);
+    RANKS.forEach(rank => {
+      const btn = document.createElement('button');
+      btn.className = 'card-btn';
+      if (suit.name === '♥' || suit.name === '♦') btn.classList.add('red');
+      btn.textContent = rank + suit.name;
+      btn.dataset.rank = rank;
+      btn.dataset.suit = suit.name;
+      btn.onclick = () => toggleCard(btn);
+      group.appendChild(btn);
+    });
+    table.appendChild(group);
+  });
+}
+
+function toggleCard(btn) {
+  const key = btn.dataset.rank + btn.dataset.suit;
+  if (selectedCards.has(key)) {
+    selectedCards.delete(key);
+    btn.classList.remove('selected');
+  } else {
+    if (selectedCards.size >= 5) {
+      alert('Select exactly 5 cards');
+      return;
+    }
+    selectedCards.add(key);
+    btn.classList.add('selected');
+  }
+  updateHeldDisplay();
+  if (selectedCards.size === 5) calculate();
+}
+
+function clearAll() {
+  selectedCards.clear();
+  document.querySelectorAll('.card-btn').forEach(b => b.classList.remove('selected'));
+  updateHeldDisplay();
+  document.getElementById('results').style.display = 'none';
+}
+
+function dealRandom() {
+  clearAll();
+  const deck = [];
+  SUITS.forEach(s => {
+    RANKS.forEach(r => deck.push(r + s.name));
+  });
+  // Fisher-Yates shuffle
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  const hand = deck.slice(0, 5);
+  hand.forEach(c => {
+    const rank = c.slice(0, -1);
+    const suit = c.slice(-1);
+    const btn = document.querySelector(`.card-btn[data-rank="${rank}"][data-suit="${suit}"]`);
+    if (btn) {
+      selectedCards.add(c);
+      btn.classList.add('selected');
+    }
+  });
+  updateHeldDisplay();
+  calculate();
+}
+
+function updateHeldDisplay() {
+  const display = document.getElementById('heldDisplay');
+  if (selectedCards.size === 0) {
+    display.textContent = '';
+  } else {
+    display.innerHTML = '<strong>Your hand:</strong> ' + Array.from(selectedCards).join(' ');
+  }
+}
+
+// Paytable: pays per coin for 9/6 Jacks or Better
+const PAYTABLE = {
+  'Royal Flush': 250,
+  'Straight Flush': 25,
+  'Four of a Kind': 5,
+  'Full House': 2.25,
+  'Flush': 1.5,
+  'Straight': 1,
+  'Three of a Kind': 0.75,
+  'Two Pair': 0.5,
+  'Jacks or Better': 0.25
+};
+
+function evaluateHand(cards) {
+  // cards is array of {rank, suit, value}
+  const values = cards.map(c => c.value).sort((a,b) => b-a);
+  const suits = cards.map(c => c.suit);
+  const isFlush = suits.every(s => s === suits[0]);
+  
+  // Check for straight
+  let isStraight = false;
+  const uniqueVals = [...new Set(values)].sort((a,b) => b-a);
+  if (uniqueVals.length === 5) {
+    if (uniqueVals[0] - uniqueVals[4] === 4) isStraight = true;
+    // Ace-low straight: A-2-3-4-5
+    if (uniqueVals[0] === 14 && uniqueVals[1] === 5 && uniqueVals[4] === 2) isStraight = true;
+  }
+  
+  // Count ranks
+  const counts = {};
+  values.forEach(v => counts[v] = (counts[v] || 0) + 1);
+  const countValues = Object.values(counts).sort((a,b) => b-a);
+  
+  // Determine hand
+  if (isFlush && isStraight) {
+    if (values[0] === 14 && values[1] === 13) return { name: 'Royal Flush', payout: 250 };
+    return { name: 'Straight Flush', payout: 25 };
+  }
+  if (countValues[0] === 4) return { name: 'Four of a Kind', payout: 5 };
+  if (countValues[0] === 3 && countValues[1] === 2) return { name: 'Full House', payout: 2.25 };
+  if (isFlush) return { name: 'Flush', payout: 1.5 };
+  if (isStraight) return { name: 'Straight', payout: 1 };
+  if (countValues[0] === 3) return { name: 'Three of a Kind', payout: 0.75 };
+  if (countValues[0] === 2 && countValues[1] === 2) return { name: 'Two Pair', payout: 0.5 };
+  if (countValues[0] === 2) {
+    const pairRank = Object.keys(counts).find(k => counts[k] === 2);
+    if (RANK_VALUE[pairRank] >= 11) return { name: 'Jacks or Better', payout: 0.25 };
+    return { name: 'Low Pair', payout: 0 };
+  }
+  return { name: 'Nothing', payout: 0 };
+}
+
+function getCombinations(arr, k) {
+  const result = [];
+  function combine(start, combo) {
+    if (combo.length === k) {
+      result.push([...combo]);
+      return;
+    }
+    for (let i = start; i < arr.length; i++) {
+      combo.push(arr[i]);
+      combine(i + 1, combo);
+      combo.pop();
+    }
+  }
+  combine(0, []);
+  return result;
+}
+
+function calculate() {
+  const cards = Array.from(selectedCards).map(c => {
+    const rank = c.slice(0, -1);
+    const suit = c.slice(-1);
+    return { rank, suit, value: RANK_VALUE[rank] };
+  });
+  
+  const results = [];
+  const fullDeck = [];
+  SUITS.forEach(s => {
+    RANKS.forEach(r => {
+      const key = r + s.name;
+      if (!selectedCards.has(key)) {
+        fullDeck.push({ rank: r, suit: s.name, value: RANK_VALUE[r] });
+      }
+    });
+  });
+  
+  // Evaluate all 32 hold patterns
+  const allIndices = [0,1,2,3,4];
+  const holdPatterns = getCombinations(allIndices, 0).concat(
+    getCombinations(allIndices, 1),
+    getCombinations(allIndices, 2),
+    getCombinations(allIndices, 3),
+    getCombinations(allIndices, 4),
+    getCombinations(allIndices, 5)
+  );
+  
+  holdPatterns.forEach(pattern => {
+    const held = pattern.map(i => cards[i]);
+    const drawCount = 5 - held.length;
+    let totalEV = 0;
+    const draws = getCombinations(fullDeck, drawCount);
+    
+    draws.forEach(draw => {
+      const finalHand = [...held, ...draw];
+      const result = evaluateHand(finalHand);
+      totalEV += result.payout;
+    });
+    
+    const avgEV = totalEV / draws.length;
+    const handValue = (avgEV * 0.25).toFixed(3);
+    const holdDesc = pattern.map(i => cards[i].rank + cards[i].suit).join(' ') || 'Discard All';
+    results.push({
+      hold: pattern,
+      description: holdDesc,
+      evPerCoin: avgEV,
+      evPerHand: handValue,
+      held: held
+    });
+  });
+  
+  // Sort by EV descending
+  results.sort((a, b) => b.evPerCoin - a.evPerCoin);
+  
+  displayResults(results, cards);
+}
+
+function displayResults(results, cards) {
+  const resultsDiv = document.getElementById('results');
+  resultsDiv.style.display = 'block';
+  
+  const optimalDiv = document.getElementById('optimalPlay');
+  const best = results[0];
+  optimalDiv.innerHTML = `
+    <h2>Optimal Play</h2>
+    <p><strong>Hold:</strong> ${best.description}</p>
+    <p><strong>Expected Value:</strong> ${best.evPerCoin.toFixed(4)} per coin | $${best.evPerHand} per $0.25 hand</p>
+  `;
+  
+  const tbody = document.getElementById('evBody');
+  tbody.innerHTML = '';
+  results.forEach((r, i) => {
+    const row = document.createElement('tr');
+    if (i === 0) row.className = 'best';
+    row.innerHTML = `
+      <td>${r.description}</td>
+      <td>${r.evPerCoin.toFixed(4)}</td>
+      <td>$${r.evPerHand}</td>
+    `;
+    tbody.appendChild(row);
+  });
+}
+
+buildTable();
+</script>
+</body>
+</html>
